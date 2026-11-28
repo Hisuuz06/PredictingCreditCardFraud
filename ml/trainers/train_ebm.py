@@ -23,7 +23,7 @@ def train_ebm(
         ]
         return ExplainableBoostingClassifier(feature_types=feature_types, **params)
 
-    def fit_predict(model, X_train, y_train, X_validation, _categorical_columns):
+    def fit_predict(model, X_train, y_train, X_validation, _y_validation, _categorical_columns):
         model.fit(X_train, y_train)
         return model.predict_proba(X_validation)[:, 1]
 

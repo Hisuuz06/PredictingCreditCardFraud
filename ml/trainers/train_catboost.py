@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -21,11 +22,21 @@ def _fit_predict(
     X_train: pd.DataFrame,
     y_train: pd.Series,
     X_validation: pd.DataFrame,
+    y_validation: pd.Series,
     categorical_columns: list[str],
+    *,
+    early_stopping_rounds: int = 0,
 ) -> np.ndarray:
     if X_train[categorical_columns].isna().any().any():
         raise ValueError("CatBoost categorical features must not contain missing values.")
-    model.fit(X_train, y_train, cat_features=categorical_columns)
+    fit_options = {}
+    if early_stopping_rounds:
+        fit_options = {
+            "eval_set": (X_validation, y_validation),
+            "early_stopping_rounds": early_stopping_rounds,
+            "use_best_model": True,
+        }
+    model.fit(X_train, y_train, cat_features=categorical_columns, **fit_options)
     return model.predict_proba(X_validation)[:, 1]
 
 
@@ -38,6 +49,7 @@ def train_catboost(
     *,
     feature_version: str | None = None,
     params_version: str = DEFAULT_PARAMS_VERSION,
+    early_stopping_rounds: int = 0,
 ) -> None:
     if feature_columns is None:
         columns = pd.read_csv(ROOT / "data" / "raw" / "train.csv", nrows=0).columns
@@ -48,11 +60,12 @@ def train_catboost(
         model_extension="cbm",
         feature_columns=feature_columns,
         model_factory=lambda _X_train, _y_train, _categorical_columns: build_model(**params),
-        fit_predict=_fit_predict,
+        fit_predict=partial(_fit_predict, early_stopping_rounds=early_stopping_rounds),
         save_model=_save_model,
         feature_version=feature_version,
         params_version=params_version,
         model_params=params,
+        early_stopping_rounds=early_stopping_rounds,
     )
 
 
