@@ -1,0 +1,23 @@
+{
+  "model": "xgboost",
+  "feature_version": "v2",
+  "params_version": "params_v2",
+  "params": {
+    "n_estimators": 500,
+    "max_depth": 4,
+    "learning_rate": 0.05,
+    "subsample": 0.8,
+    "colsample_bytree": 0.8,
+    "random_state": 42
+  },
+  "cv_auc_mean": 0.9452264227139608,
+  "cv_auc_std": 0.0035531932359809644,
+  "oof_auc": 0.9451699686885051,
+  "scale_pos_weight_by_fold": [
+    58.876817792985456,
+    58.88322104587745,
+    58.88322104587745,
+    58.88322104587745,
+    58.88322104587745
+  ]
+}

@@ -2,23 +2,18 @@ from __future__ import annotations
 
 from catboost import CatBoostClassifier
 
+from ml.model_configs import get_model_params
 
-def build_model(
-    *,
-    iterations: int = 500,
-    depth: int = 6,
-    learning_rate: float = 0.05,
-    random_state: int = 42,
-) -> CatBoostClassifier:
-    """Build a baseline; pass categorical column names to fit(..., cat_features=...)."""
+
+def build_model(**overrides) -> CatBoostClassifier:
+    if "random_state" in overrides:
+        overrides["random_seed"] = overrides.pop("random_state")
+    params = get_model_params("catboost")
+    params.update(overrides)
     return CatBoostClassifier(
-        iterations=iterations,
-        depth=depth,
-        learning_rate=learning_rate,
         loss_function="Logloss",
         eval_metric="AUC",
-        auto_class_weights="Balanced",
-        random_seed=random_state,
         verbose=False,
         allow_writing_files=False,
+        **params,
     )

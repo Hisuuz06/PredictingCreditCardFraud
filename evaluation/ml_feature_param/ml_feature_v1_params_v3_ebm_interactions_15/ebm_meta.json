@@ -1,0 +1,15 @@
+{
+  "model": "ebm",
+  "feature_version": "v1",
+  "params_version": "params_v3",
+  "params": {
+    "interactions": 15,
+    "random_state": 42,
+    "outer_bags": 4,
+    "max_rounds": 3000,
+    "n_jobs": 4
+  },
+  "cv_auc_mean": 0.9481243302765178,
+  "cv_auc_std": 0.003386148705147408,
+  "oof_auc": 0.9480921398366592
+}

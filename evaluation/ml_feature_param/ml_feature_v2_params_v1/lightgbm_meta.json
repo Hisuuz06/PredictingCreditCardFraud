@@ -1,0 +1,15 @@
+{
+  "model": "lightgbm",
+  "feature_version": "v2",
+  "params_version": "params_v1",
+  "params": {
+    "n_estimators": 500,
+    "num_leaves": 31,
+    "learning_rate": 0.05,
+    "class_weight": "balanced",
+    "random_state": 42
+  },
+  "cv_auc_mean": 0.9435307075059788,
+  "cv_auc_std": 0.0038348132315242436,
+  "oof_auc": 0.9434614368956227
+}

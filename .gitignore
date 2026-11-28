@@ -41,4 +41,9 @@ tmp/*
 data/
 predictions/
 *.npy
+__pycache__/
+.ipynb_checkpoints/
+
+models/*
+!models/.gitkeep
 .ipynb_checkpoints/

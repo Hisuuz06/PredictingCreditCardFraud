@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -8,10 +9,9 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
 from features.feature_pipeline import FeaturePipeline
+from ml.model_configs import DEFAULT_PARAMS_VERSION, experiment_name
 
 ROOT = Path(__file__).resolve().parents[2]
-BASELINE_NAME = "ml_baseline"
-MODEL_DIR = ROOT / "models" / BASELINE_NAME
 TRAIN_PATH = ROOT / "data" / "raw" / "train.csv"
 FOLDS_PATH = ROOT / "validation" / "folds.csv"
 N_FOLDS = 5
@@ -32,6 +32,8 @@ def train_cross_validation(
     fit_predict: FitPredict,
     save_model: SaveModel,
     feature_version: str | None = None,
+    params_version: str = DEFAULT_PARAMS_VERSION,
+    model_params: dict | None = None,
 ) -> None:
     if not FOLDS_PATH.is_file():
         raise FileNotFoundError(
@@ -73,6 +75,8 @@ def train_cross_validation(
         )
     labels = data["is_fraud"].astype(int)
 
+    run_name = experiment_name(feature_version, params_version)
+    fold_scale_pos_weights = []
     fold_results: list[dict[str, float | int]] = []
     oof_parts: list[pd.DataFrame] = []
     for fold in range(N_FOLDS):
@@ -99,6 +103,8 @@ def train_cross_validation(
             y_train,
             categorical_columns,
         )
+        if model_name == "xgboost" and model_params is not None:
+            fold_scale_pos_weights.append(model.get_params()["scale_pos_weight"])
         predictions = np.asarray(
             fit_predict(
                 model,
@@ -130,8 +136,7 @@ def train_cross_validation(
             )
         )
 
-        experiment_name = f"ml_{feature_version}" if feature_version else BASELINE_NAME
-        model_dir = ROOT / "models" / experiment_name
+        model_dir = ROOT / "models" / run_name
         model_path = model_dir / f"{model_name}_fold_{fold}.{model_extension}"
         model_path.parent.mkdir(parents=True, exist_ok=True)
         save_model(model, model_path)
@@ -146,9 +151,8 @@ def train_cross_validation(
     if len(oof) != len(train) or oof["id"].duplicated().any():
         raise RuntimeError("OOF output must contain exactly one row per training ID.")
 
-    experiment_name = f"ml_{feature_version}" if feature_version else BASELINE_NAME
-    evaluation_dir = ROOT / "evaluation" / experiment_name
-    predictions_dir = ROOT / "predictions" / "oof" / experiment_name
+    evaluation_dir = ROOT / "evaluation" / run_name
+    predictions_dir = ROOT / "predictions" / "oof" / run_name
     evaluation_dir.mkdir(parents=True, exist_ok=True)
     predictions_dir.mkdir(parents=True, exist_ok=True)
     results.to_csv(evaluation_dir / f"{model_name}_cv_results.csv", index=False)
@@ -156,5 +160,21 @@ def train_cross_validation(
 
     print(f"Mean ROC AUC: {results['roc_auc'].mean():.6f}")
     print(f"Std ROC AUC:  {results['roc_auc'].std(ddof=1):.6f}")
-    print(f"OOF ROC AUC:  {roc_auc_score(oof['y_true'], oof['oof_prediction']):.6f}")
+    oof_auc = roc_auc_score(oof["y_true"], oof["oof_prediction"])
+    if model_params is not None:
+        metadata = {
+            "model": model_name,
+            "feature_version": feature_version,
+            "params_version": params_version,
+            "params": model_params,
+            "cv_auc_mean": float(results["roc_auc"].mean()),
+            "cv_auc_std": float(results["roc_auc"].std(ddof=1)),
+            "oof_auc": float(oof_auc),
+        }
+        if fold_scale_pos_weights:
+            metadata["scale_pos_weight_by_fold"] = fold_scale_pos_weights
+        (evaluation_dir / f"{model_name}_meta.json").write_text(
+            json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
+        )
+    print(f"OOF ROC AUC:  {oof_auc:.6f}")
     print(f"Saved {model_name} fold models, CV results, and OOF predictions.")

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from functools import partial
 from pathlib import Path
 
 import joblib
@@ -13,15 +14,15 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from ml.estimators.logistic_regression_model import build_model
+from ml.model_configs import DEFAULT_PARAMS_VERSION, get_model_params
 from ml.trainers.cv_training import train_cross_validation
-
-RANDOM_STATE = 42
 
 
 def _build_model(
     X_train: pd.DataFrame,
     _y_train: pd.Series,
     categorical_columns: list[str],
+    **params,
 ) -> Pipeline:
     boolean_columns = X_train.select_dtypes(include=["bool"]).columns.tolist()
     numeric_columns = X_train.select_dtypes(include=["number"]).columns.tolist()
@@ -38,7 +39,7 @@ def _build_model(
         numeric_columns,
         categorical_columns,
         boolean_columns,
-        random_state=RANDOM_STATE,
+        **params,
     )
 
 
@@ -67,19 +68,25 @@ def _save_model(model: Pipeline, path: Path) -> None:
 
 
 def train_logistic_regression(
-    feature_columns: list[str] | None = None, *, feature_version: str | None = None
+    feature_columns: list[str] | None = None,
+    *,
+    feature_version: str | None = None,
+    params_version: str = DEFAULT_PARAMS_VERSION,
 ) -> None:
     if feature_columns is None:
         columns = pd.read_csv(ROOT / "data" / "raw" / "train.csv", nrows=0).columns
         feature_columns = [column for column in columns if column not in {"id", "is_fraud"}]
+    params = get_model_params("logistic_regression", params_version)
     train_cross_validation(
         model_name="logistic_regression",
         model_extension="joblib",
         feature_columns=feature_columns,
-        model_factory=_build_model,
+        model_factory=partial(_build_model, **params),
         fit_predict=_fit_predict,
         save_model=_save_model,
         feature_version=feature_version,
+        params_version=params_version,
+        model_params=params,
     )
 
 
