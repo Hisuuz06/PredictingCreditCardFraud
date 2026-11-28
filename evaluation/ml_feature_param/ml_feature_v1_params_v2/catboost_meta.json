@@ -1,0 +1,15 @@
+{
+  "model": "catboost",
+  "feature_version": "v1",
+  "params_version": "params_v2",
+  "params": {
+    "iterations": 500,
+    "depth": 7,
+    "learning_rate": 0.05,
+    "auto_class_weights": "Balanced",
+    "random_seed": 42
+  },
+  "cv_auc_mean": 0.9444973556263877,
+  "cv_auc_std": 0.003756516414164714,
+  "oof_auc": 0.9444510086002502
+}

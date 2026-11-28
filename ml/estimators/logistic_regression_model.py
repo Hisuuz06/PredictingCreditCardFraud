@@ -6,13 +6,14 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
+from ml.model_configs import get_model_params
+
 
 def build_model(
     numeric_columns: list[str],
     categorical_columns: list[str],
     boolean_columns: list[str],
-    *,
-    random_state: int = 42,
+    **overrides,
 ) -> Pipeline:
     numeric_pipeline = Pipeline(
         steps=[
@@ -39,14 +40,9 @@ def build_model(
         remainder="drop",
     )
 
-    classifier = LogisticRegression(
-        C=1.0,
-        class_weight="balanced",
-        max_iter=1000,
-        penalty="l2",
-        random_state=random_state,
-        solver="liblinear",
-    )
+    params = get_model_params("logistic_regression")
+    params.update(overrides)
+    classifier = LogisticRegression(**params)
 
     return Pipeline(
         steps=[

@@ -1,0 +1,16 @@
+{
+  "model": "logistic_regression",
+  "feature_version": "v2",
+  "params_version": "params_v2",
+  "params": {
+    "C": 0.1,
+    "class_weight": "balanced",
+    "max_iter": 1000,
+    "penalty": "l2",
+    "solver": "liblinear",
+    "random_state": 42
+  },
+  "cv_auc_mean": 0.9419819020373021,
+  "cv_auc_std": 0.0037631633126403385,
+  "oof_auc": 0.9419328269879088
+}

@@ -5,8 +5,8 @@ Run from the project root:
     python -m ml.scripts.predict_ml_feature_versions --version v2
     python -m ml.scripts.predict_ml_feature_versions --version all
 
-Predictions average the five fold models and are saved separately for each
-feature version under predictions/test/ml_vN and submissions/ml_vN.
+Predictions average the five fold models. Choose the same feature and
+parameter versions that were used for training.
 """
 
 from __future__ import annotations
@@ -28,6 +28,34 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 
+from ml.model_configs import (
+    DEFAULT_PARAMS_VERSION,
+    PARAMS_VERSIONS,
+    experiment_name,
+    get_model_params,
+)
+
+MODEL_EXTENSIONS = {
+    "logistic_regression": "joblib",
+    "catboost": "cbm",
+    "lightgbm": "txt",
+    "xgboost": "json",
+    "ebm": "joblib",
+}
+
+
+def _required_model_files(model_dir: Path, model_name: str) -> list[Path]:
+    extension = MODEL_EXTENSIONS[model_name]
+    return [
+        model_dir / filename
+        for fold in range(N_FOLDS)
+        for filename in (
+            f"{model_name}_fold_{fold}.{extension}",
+            f"{model_name}_features_fold_{fold}.joblib",
+        )
+    ]
+
+
 def _load_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     train = pd.read_csv(TRAIN_PATH)
     test = pd.read_csv(TEST_PATH)
@@ -46,14 +74,17 @@ def _load_data() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
 
 
 def _predict_fold(
-    version: str, model_name: str, fold: int, train: pd.DataFrame, test: pd.DataFrame
+    model_dir: Path, model_name: str, fold: int, test: pd.DataFrame
 ) -> np.ndarray:
-    model_dir = ROOT / "models" / f"ml_{version}"
     pipeline_path = model_dir / f"{model_name}_features_fold_{fold}.joblib"
     if not pipeline_path.is_file():
         raise FileNotFoundError(f"Missing fitted feature pipeline: {pipeline_path}")
     feature_pipeline = joblib.load(pipeline_path)
     X_test = feature_pipeline.transform(test)
+
+    if model_name == "ebm":
+        model = joblib.load(model_dir / f"ebm_fold_{fold}.joblib")
+        return model.predict_proba(X_test)[:, 1]
 
     if model_name == "logistic_regression":
         model_path = model_dir / f"{model_name}_fold_{fold}.joblib"
@@ -111,14 +142,13 @@ def _predict_fold(
 
 
 def _save_predictions(
-    version: str, model_name: str, probabilities: np.ndarray, sample: pd.DataFrame
+    version_name: str, model_name: str, probabilities: np.ndarray, sample: pd.DataFrame
 ) -> None:
     if len(probabilities) != len(sample) or not np.isfinite(probabilities).all():
         raise ValueError(f"{model_name} produced invalid predictions.")
     if ((probabilities < 0) | (probabilities > 1)).any():
         raise ValueError(f"{model_name} predictions must be in [0, 1].")
 
-    version_name = f"ml_{version}"
     prediction_dir = ROOT / "predictions" / "test" / version_name
     submission_dir = ROOT / "submissions" / version_name
     prediction_dir.mkdir(parents=True, exist_ok=True)
@@ -131,7 +161,7 @@ def _save_predictions(
     submission["is_fraud"] = probabilities
     submission.to_csv(submission_dir / f"submission_{model_name}.csv", index=False)
     print(
-        f"{version}/{model_name}: saved predictions and submission "
+        f"{version_name}/{model_name}: saved predictions and submission "
         f"({len(probabilities):,} rows)."
     )
 
@@ -141,33 +171,48 @@ def main() -> None:
     parser.add_argument("--version", choices=("all", "v1", "v2"), required=True)
     parser.add_argument(
         "--model",
-        choices=("all", "logistic_regression", "catboost", "lightgbm", "xgboost"),
+        choices=("all", *MODEL_EXTENSIONS),
         default="all",
     )
-    args = parser.parse_args()
-    train, test, sample = _load_data()
-    versions = ("v1", "v2") if args.version == "all" else (args.version,)
-    models = (
-        ("logistic_regression", "catboost", "lightgbm", "xgboost")
-        if args.model == "all"
-        else (args.model,)
+    parser.add_argument(
+        "--params-version", choices=PARAMS_VERSIONS, default=DEFAULT_PARAMS_VERSION,
+        help="Named hyperparameter configuration used during training.",
     )
+    args = parser.parse_args()
+    models = tuple(PARAMS_VERSIONS[args.params_version]) if args.model == "all" else (args.model,)
+    for model_name in models:
+        try:
+            get_model_params(model_name, args.params_version)
+        except ValueError as error:
+            parser.error(str(error))
+
+    _, test, sample = _load_data()
+    versions = ("v1", "v2") if args.version == "all" else (args.version,)
 
     for version in versions:
+        run_name = experiment_name(version, args.params_version)
         for model_name in models:
-            model_dir = ROOT / "models" / f"ml_{version}"
-            required = [
-                model_dir / f"{model_name}_fold_{fold}.{ {'logistic_regression': 'joblib', 'catboost': 'cbm', 'lightgbm': 'txt', 'xgboost': 'json'}[model_name] }"
-                for fold in range(N_FOLDS)
-            ]
+            model_dir = ROOT / "models" / run_name
+            required = _required_model_files(model_dir, model_name)
+            if not any(path.exists() for path in required):
+                legacy_dir = model_dir.parent.parent / model_dir.name
+                legacy_required = _required_model_files(legacy_dir, model_name)
+                if any(path.exists() for path in legacy_required):
+                    model_dir, required = legacy_dir, legacy_required
+            if args.params_version == DEFAULT_PARAMS_VERSION and not any(
+                path.exists() for path in required
+            ):
+                model_dir = ROOT / "models" / f"ml_{version}"
+                required = _required_model_files(model_dir, model_name)
             if not all(path.is_file() for path in required):
-                print(f"Skipping {version}/{model_name}: five fold models are not all present.")
+                print(f"Skipping {run_name}/{model_name}: incomplete fold artifacts in {model_dir}.")
                 continue
+            print(f"Loading {model_name} from {model_dir}.")
             fold_predictions = [
-                _predict_fold(version, model_name, fold, train, test)
+                _predict_fold(model_dir, model_name, fold, test)
                 for fold in range(N_FOLDS)
             ]
-            _save_predictions(version, model_name, np.mean(fold_predictions, axis=0), sample)
+            _save_predictions(run_name, model_name, np.mean(fold_predictions, axis=0), sample)
 
 
 if __name__ == "__main__":
