@@ -22,7 +22,9 @@ TRAIN_PATH = ROOT / "data" / "raw" / "train.csv"
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from ml.model_configs import DEFAULT_PARAMS_VERSION, PARAMS_VERSIONS, get_model_params
+from ml.model_configs import (
+    DEFAULT_PARAMS_VERSION, EARLY_STOPPING_MODELS, PARAMS_VERSIONS, get_model_params,
+)
 from ml.trainers.train_catboost import train_catboost
 from ml.trainers.train_ebm import train_ebm
 from ml.trainers.train_lightgbm import train_lightgbm
@@ -50,8 +52,18 @@ def main() -> None:
         "--params-version", choices=PARAMS_VERSIONS, default=DEFAULT_PARAMS_VERSION,
         help="Named hyperparameter configuration.",
     )
+    parser.add_argument(
+        "--early-stopping-rounds", type=int, default=0, metavar="N",
+        help="Stop after N rounds without validation AUC improvement. With --model all, train only tree models.",
+    )
     args = parser.parse_args()
+    if args.early_stopping_rounds < 0:
+        parser.error("--early-stopping-rounds must be non-negative.")
     models = tuple(PARAMS_VERSIONS[args.params_version]) if args.model == "all" else (args.model,)
+    if args.early_stopping_rounds:
+        models = tuple(name for name in models if name in EARLY_STOPPING_MODELS)
+        if not models:
+            parser.error("Early stopping requires CatBoost, LightGBM, or XGBoost.")
     for model_name in models:
         try:
             get_model_params(model_name, args.params_version)
@@ -68,9 +80,10 @@ def main() -> None:
         print(f"\n========== FeaturePipeline {version} ==========", flush=True)
         for model_name in models:
             print(f"\n=== {model_name} ({version}, {args.params_version}) ===", flush=True)
-            TRAINERS[model_name](
-                feature_columns, feature_version=version, params_version=args.params_version,
-            )
+            options = {"feature_version": version, "params_version": args.params_version}
+            if args.early_stopping_rounds:
+                options["early_stopping_rounds"] = args.early_stopping_rounds
+            TRAINERS[model_name](feature_columns, **options)
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@ PARAMS_VERSIONS = {
     "ebm_interactions_5": {"ebm": {**params_v1.MODEL_PARAMS["ebm"], "interactions": 5}},
 }
 MODEL_NAMES = tuple(params_v1.MODEL_PARAMS)
+EARLY_STOPPING_MODELS = ("catboost", "lightgbm", "xgboost")
 
 
 def get_model_params(model_name: str, params_version: str = DEFAULT_PARAMS_VERSION) -> dict:
@@ -28,9 +29,14 @@ def get_model_params(model_name: str, params_version: str = DEFAULT_PARAMS_VERSI
     return configurations[model_name].copy()
 
 
-def experiment_name(feature_version: str | None, params_version: str) -> str:
+def experiment_name(
+    feature_version: str | None, params_version: str, early_stopping_rounds: int = 0
+) -> str:
+    if early_stopping_rounds < 0:
+        raise ValueError("early_stopping_rounds must be non-negative.")
+    suffix = f"_es{early_stopping_rounds}" if early_stopping_rounds else ""
     if feature_version is not None:
-        return f"ml_feature_param/ml_feature_{feature_version}_{params_version}"
+        return f"ml_feature_param/ml_feature_{feature_version}_{params_version}{suffix}"
     if params_version == DEFAULT_PARAMS_VERSION:
-        return "ml_baseline"
-    return f"ml_baseline_{params_version}"
+        return f"ml_baseline{suffix}"
+    return f"ml_baseline_{params_version}{suffix}"

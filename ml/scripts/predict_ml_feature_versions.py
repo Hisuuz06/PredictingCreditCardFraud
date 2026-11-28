@@ -30,6 +30,7 @@ if str(ROOT) not in sys.path:
 
 from ml.model_configs import (
     DEFAULT_PARAMS_VERSION,
+    EARLY_STOPPING_MODELS,
     PARAMS_VERSIONS,
     experiment_name,
     get_model_params,
@@ -178,8 +179,18 @@ def main() -> None:
         "--params-version", choices=PARAMS_VERSIONS, default=DEFAULT_PARAMS_VERSION,
         help="Named hyperparameter configuration used during training.",
     )
+    parser.add_argument(
+        "--early-stopping-rounds", type=int, default=0, metavar="N",
+        help="Load an early-stopping run with patience N. With --model all, predict only for tree models.",
+    )
     args = parser.parse_args()
+    if args.early_stopping_rounds < 0:
+        parser.error("--early-stopping-rounds must be non-negative.")
     models = tuple(PARAMS_VERSIONS[args.params_version]) if args.model == "all" else (args.model,)
+    if args.early_stopping_rounds:
+        models = tuple(name for name in models if name in EARLY_STOPPING_MODELS)
+        if not models:
+            parser.error("Early stopping requires CatBoost, LightGBM, or XGBoost.")
     for model_name in models:
         try:
             get_model_params(model_name, args.params_version)
@@ -190,7 +201,7 @@ def main() -> None:
     versions = ("v1", "v2") if args.version == "all" else (args.version,)
 
     for version in versions:
-        run_name = experiment_name(version, args.params_version)
+        run_name = experiment_name(version, args.params_version, args.early_stopping_rounds)
         for model_name in models:
             model_dir = ROOT / "models" / run_name
             required = _required_model_files(model_dir, model_name)
@@ -199,12 +210,18 @@ def main() -> None:
                 legacy_required = _required_model_files(legacy_dir, model_name)
                 if any(path.exists() for path in legacy_required):
                     model_dir, required = legacy_dir, legacy_required
-            if args.params_version == DEFAULT_PARAMS_VERSION and not any(
-                path.exists() for path in required
+            if (
+                not args.early_stopping_rounds
+                and args.params_version == DEFAULT_PARAMS_VERSION
+                and not any(path.exists() for path in required)
             ):
                 model_dir = ROOT / "models" / f"ml_{version}"
                 required = _required_model_files(model_dir, model_name)
             if not all(path.is_file() for path in required):
+                if args.early_stopping_rounds:
+                    raise FileNotFoundError(
+                        f"Incomplete early-stopping artifacts for {run_name}/{model_name} in {model_dir}."
+                    )
                 print(f"Skipping {run_name}/{model_name}: incomplete fold artifacts in {model_dir}.")
                 continue
             print(f"Loading {model_name} from {model_dir}.")
