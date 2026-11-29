@@ -15,29 +15,34 @@ class ModelPredictionSpec:
 
 MODEL_SPECS: tuple[ModelPredictionSpec, ...] = (
     ModelPredictionSpec(
-        name="catboost_v1",
-        oof_path=ROOT / "predictions" / "oof" / "ml_v1" / "catboost_oof.csv",
-        test_path=ROOT / "predictions" / "test" / "ml_v1" / "catboost_test.csv",
+        name="glm_digit_te",
+        oof_path=ROOT / "predictions" / "oof" / "glm_digit_te.csv",
+        test_path=ROOT / "predictions" / "test" / "glm_digit_te.csv",
     ),
     ModelPredictionSpec(
-        name="lightgbm_v1",
-        oof_path=ROOT / "predictions" / "oof" / "ml_v1" / "lightgbm_oof.csv",
-        test_path=ROOT / "predictions" / "test" / "ml_v1" / "lightgbm_test.csv",
+        name="xgboost_digit_te",
+        oof_path=ROOT / "predictions" / "oof" / "digit_te_trees" / "xgboost_digit_te_oof.csv",
+        test_path=ROOT / "predictions" / "test" / "digit_te_trees" / "xgboost_digit_te_test.csv",
     ),
     ModelPredictionSpec(
-        name="xgboost_v1",
-        oof_path=ROOT / "predictions" / "oof" / "ml_v1" / "xgboost_oof.csv",
-        test_path=ROOT / "predictions" / "test" / "ml_v1" / "xgboost_test.csv",
+        name="catboost_digit_te",
+        oof_path=ROOT / "predictions" / "oof" / "digit_te_trees" / "catboost_digit_te_oof.csv",
+        test_path=ROOT / "predictions" / "test" / "digit_te_trees" / "catboost_digit_te_test.csv",
     ),
     ModelPredictionSpec(
-        name="lr_v3_linear",
-        oof_path=ROOT / "predictions" / "oof" / "lr_v3_linear.csv",
-        test_path=ROOT / "predictions" / "test" / "lr_v3_linear.csv",
+        name="lightgbm_digit_te",
+        oof_path=ROOT / "predictions" / "oof" / "digit_te_trees" / "lightgbm_digit_te_oof.csv",
+        test_path=ROOT / "predictions" / "test" / "digit_te_trees" / "lightgbm_digit_te_test.csv",
     ),
     ModelPredictionSpec(
-        name="mlp_v3_linear",
-        oof_path=ROOT / "predictions" / "oof" / "dl_v3_linear" / "mlp_oof.csv",
-        test_path=ROOT / "predictions" / "test" / "dl_v3_linear" / "mlp_test.csv",
+        name="tabresnet_digit_te",
+        oof_path=ROOT / "predictions" / "oof" / "dl_tabresnet_digit_te" / "mlp_oof.csv",
+        test_path=ROOT / "predictions" / "test" / "dl_tabresnet_digit_te" / "mlp_test.csv",
+    ),
+    ModelPredictionSpec(
+        name="xgboost_v1_p9",
+        oof_path=ROOT / "predictions" / "oof" / "ml_feature_param" / "ml_feature_v1_params_v9" / "xgboost_oof.csv",
+        test_path=ROOT / "predictions" / "test" / "ml_feature_param" / "ml_feature_v1_params_v9" / "xgboost_test.csv",
     ),
 )
 

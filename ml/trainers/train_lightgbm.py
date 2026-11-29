@@ -49,12 +49,15 @@ def _fit_predict(
         X_validation,
         categorical_columns,
     )
+    es_rounds = early_stopping_rounds or (
+        100 if (model.n_estimators or 0) >= 1500 else 0
+    )
     fit_options = {}
-    if early_stopping_rounds:
+    if es_rounds:
         model.set_params(metric="auc")
         fit_options = {
             "eval_set": [(X_validation, y_validation)],
-            "callbacks": [early_stopping(early_stopping_rounds, first_metric_only=True, verbose=False)],
+            "callbacks": [early_stopping(es_rounds, first_metric_only=True, verbose=False)],
         }
     model.fit(X_train, y_train, **fit_options)
     return model.predict_proba(X_validation)[:, 1]

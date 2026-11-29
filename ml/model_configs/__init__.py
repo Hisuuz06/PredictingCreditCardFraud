@@ -1,6 +1,6 @@
 """Named hyperparameter sets for the ML trainers."""
 
-from . import params_final, params_v1, params_v2, params_v3, params_v4, params_v5, params_v6, params_v7, params_v8
+from . import params_final, params_v1, params_v2, params_v3, params_v4, params_v5, params_v6, params_v7, params_v8, params_v9
 
 DEFAULT_PARAMS_VERSION = "params_v1"
 PARAMS_VERSIONS = {
@@ -12,6 +12,7 @@ PARAMS_VERSIONS = {
     "params_v6": params_v6.MODEL_PARAMS,
     "params_v7": params_v7.MODEL_PARAMS,
     "params_v8": params_v8.MODEL_PARAMS,
+    "params_v9": params_v9.MODEL_PARAMS,
     "params_final": params_final.MODEL_PARAMS,
     "ebm_interactions_0": {"ebm": params_v1.MODEL_PARAMS["ebm"].copy()},
     "ebm_interactions_5": {"ebm": {**params_v1.MODEL_PARAMS["ebm"], "interactions": 5}},

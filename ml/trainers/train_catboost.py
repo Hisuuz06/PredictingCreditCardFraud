@@ -29,11 +29,14 @@ def _fit_predict(
 ) -> np.ndarray:
     if X_train[categorical_columns].isna().any().any():
         raise ValueError("CatBoost categorical features must not contain missing values.")
+    es_rounds = early_stopping_rounds or (
+        100 if (model.get_params().get("iterations") or 0) >= 1500 else 0
+    )
     fit_options = {}
-    if early_stopping_rounds:
+    if es_rounds:
         fit_options = {
             "eval_set": (X_validation, y_validation),
-            "early_stopping_rounds": early_stopping_rounds,
+            "early_stopping_rounds": es_rounds,
             "use_best_model": True,
         }
     model.fit(X_train, y_train, cat_features=categorical_columns, **fit_options)

@@ -45,7 +45,9 @@ def _model_factory(
     negative_count = int((y_train == 0).sum())
     if positive_count == 0:
         raise ValueError("Training fold must contain positive fraud examples.")
-    return build_model(scale_pos_weight=negative_count / positive_count, **params)
+    local_params = dict(params)
+    spw = local_params.pop("scale_pos_weight", negative_count / positive_count)
+    return build_model(scale_pos_weight=spw, **local_params)
 
 
 def _fit_predict(
@@ -68,6 +70,8 @@ def _fit_predict(
         model.set_params(callbacks=[EarlyStopping(
             rounds=early_stopping_rounds, metric_name="auc", maximize=True, save_best=True
         )])
+        fit_options = {"eval_set": [(X_validation, y_validation)], "verbose": False}
+    elif model.get_params().get("early_stopping_rounds"):
         fit_options = {"eval_set": [(X_validation, y_validation)], "verbose": False}
     model.fit(X_train, y_train, **fit_options)
     return model.predict_proba(X_validation)[:, 1]
