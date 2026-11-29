@@ -69,12 +69,20 @@ def _predict_one_fold(
 
     checkpoint = torch.load(model_path, map_location="cpu", weights_only=True)
     input_dim = int(checkpoint["input_dim"])
+    ckpt_variant = str(checkpoint.get("variant", variant))
+    num_numeric = int(checkpoint.get("num_numeric", 0))
     hidden_dims = tuple(checkpoint.get("hidden_dims", (64, 32)))
     dropout = float(checkpoint.get("dropout", 0.2))
     if x_test.shape[1] != input_dim:
         raise ValueError(f"Fold {fold}: feature count {x_test.shape[1]} != checkpoint {input_dim}")
 
-    model = build_mlp_model(input_dim, hidden_dims=hidden_dims, dropout=dropout)
+    model = build_mlp_model(
+        input_dim,
+        variant=ckpt_variant,
+        num_numeric=num_numeric,
+        hidden_dims=hidden_dims,
+        dropout=dropout,
+    )
     model.load_state_dict(checkpoint["state_dict"])
     model = model.to(DEVICE)
     model.eval()
@@ -135,7 +143,7 @@ def main() -> None:
     parser.add_argument(
         "--variant",
         default="baseline",
-        choices=["baseline", "v3_linear"],
+        choices=["baseline", "v3_linear", "realmlp"],
         help="Model variant to predict with.",
     )
     args = parser.parse_args()

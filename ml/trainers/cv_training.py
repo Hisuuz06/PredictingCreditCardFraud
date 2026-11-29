@@ -105,17 +105,27 @@ def train_cross_validation(
         )
         if model_name == "xgboost" and model_params is not None:
             fold_scale_pos_weights.append(model.get_params()["scale_pos_weight"])
-        predictions = np.asarray(
-            fit_predict(
+        y_validation = labels.loc[validation_mask]
+        import inspect
+
+        if len(inspect.signature(fit_predict).parameters) >= 6:
+            raw_preds = fit_predict(
                 model,
                 X_train,
                 y_train,
                 X_validation,
                 categorical_columns,
-            ),
-            dtype=np.float64,
-        ).reshape(-1)
-        y_validation = labels.loc[validation_mask]
+                y_validation,
+            )
+        else:
+            raw_preds = fit_predict(
+                model,
+                X_train,
+                y_train,
+                X_validation,
+                categorical_columns,
+            )
+        predictions = np.asarray(raw_preds, dtype=np.float64).reshape(-1)
         if len(predictions) != len(y_validation):
             raise RuntimeError(f"Fold {fold} returned the wrong number of predictions.")
         if not np.isfinite(predictions).all() or (

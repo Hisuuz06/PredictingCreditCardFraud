@@ -23,7 +23,7 @@ def main() -> None:
     parser.add_argument(
         "--variant",
         default="baseline",
-        choices=["baseline", "v3_linear"],
+        choices=["baseline", "v3_linear", "realmlp"],
         help="Preprocessing variant to use.",
     )
     parser.add_argument("--epochs", type=int, default=5)
@@ -33,11 +33,13 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
+    hidden_dims = (256, 128, 64) if args.variant == "realmlp" else (64, 32)
     train_mlp(
         variant=args.variant,
         epochs=args.epochs,
         batch_size=args.batch_size,
         learning_rate=args.lr,
+        hidden_dims=hidden_dims,
         dropout=args.dropout,
         seed=args.seed,
     )

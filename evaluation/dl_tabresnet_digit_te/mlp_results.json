@@ -1,0 +1,33 @@
+{
+  "model": "WideDeepPeriodicTabResNet",
+  "cv_mean": 0.947702,
+  "cv_std": 0.003701,
+  "oof_auc": 0.947664,
+  "folds": [
+    {
+      "fold": 0,
+      "best_epoch": 5,
+      "roc_auc": 0.9454462513001448
+    },
+    {
+      "fold": 1,
+      "best_epoch": 6,
+      "roc_auc": 0.948939109031542
+    },
+    {
+      "fold": 2,
+      "best_epoch": 6,
+      "roc_auc": 0.9528288702375401
+    },
+    {
+      "fold": 3,
+      "best_epoch": 5,
+      "roc_auc": 0.9482387828905597
+    },
+    {
+      "fold": 4,
+      "best_epoch": 5,
+      "roc_auc": 0.9430548478603877
+    }
+  ]
+}

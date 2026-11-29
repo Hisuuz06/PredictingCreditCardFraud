@@ -126,9 +126,22 @@ def train_mlp_cross_validation(
         y_val = val_df["is_fraud"].to_numpy(dtype=np.int32, copy=True)
 
         model = build_mlp_model(
-            x_train.shape[1], hidden_dims=hidden_dims, dropout=dropout
+            x_train.shape[1],
+            variant=variant,
+            num_numeric=len(num_cols),
+            hidden_dims=hidden_dims,
+            dropout=dropout,
         ).to(device)
-        optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
+        if variant == "realmlp":
+            optimizer = torch.optim.AdamW(
+                model.parameters(), lr=learning_rate, weight_decay=1e-4
+            )
+            scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+                optimizer, T_max=epochs, eta_min=1e-5
+            )
+        else:
+            optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
+            scheduler = None
         loss_fn = nn.BCEWithLogitsLoss()
 
         train_loader = DataLoader(
@@ -157,6 +170,9 @@ def train_mlp_cross_validation(
                 optimizer.step()
                 total_loss += loss.item() * len(batch_x)
 
+            if scheduler is not None:
+                scheduler.step()
+
             model.eval()
             preds = []
             with torch.inference_mode():
@@ -178,6 +194,8 @@ def train_mlp_cross_validation(
             {
                 "state_dict": best_weights,
                 "input_dim": x_train.shape[1],
+                "variant": variant,
+                "num_numeric": len(num_cols),
                 "hidden_dims": list(hidden_dims),
                 "dropout": dropout,
             },

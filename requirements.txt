@@ -1,5 +1,8 @@
 numpy
 pandas
+scipy
+matplotlib
+ipykernel
 scikit-learn
 torch
 joblib

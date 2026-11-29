@@ -1,0 +1,22 @@
+{
+  "model": "lightgbm",
+  "feature_version": "v1",
+  "params_version": "params_v9",
+  "params": {
+    "n_estimators": 4000,
+    "num_leaves": 3,
+    "max_depth": 2,
+    "learning_rate": 0.03,
+    "min_child_samples": 100,
+    "subsample": 0.8,
+    "subsample_freq": 1,
+    "colsample_bytree": 0.8,
+    "reg_lambda": 1.0,
+    "max_bin": 512,
+    "metric": "auc",
+    "random_state": 42
+  },
+  "cv_auc_mean": 0.9469102009604219,
+  "cv_auc_std": 0.0033552623473842025,
+  "oof_auc": 0.9467778362308671
+}

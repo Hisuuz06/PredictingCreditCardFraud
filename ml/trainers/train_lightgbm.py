@@ -39,13 +39,25 @@ def _fit_predict(
     y_train: pd.Series,
     X_validation: pd.DataFrame,
     categorical_columns: list[str],
+    y_validation: pd.Series | None = None,
 ) -> np.ndarray:
     X_train, X_validation = _category_frames(
         X_train,
         X_validation,
         categorical_columns,
     )
-    model.fit(X_train, y_train)
+    if y_validation is not None and (model.n_estimators or 0) >= 1500:
+        from lightgbm import early_stopping
+
+        model.fit(
+            X_train,
+            y_train,
+            eval_set=[(X_validation, y_validation)],
+            eval_metric="auc",
+            callbacks=[early_stopping(100, verbose=False)],
+        )
+    else:
+        model.fit(X_train, y_train)
     return model.predict_proba(X_validation)[:, 1]
 
 

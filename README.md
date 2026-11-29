@@ -15,27 +15,38 @@ Chạy từ thư mục gốc bằng Python của dự án, sau đó mở noteboo
 
 Trong VS Code/Jupyter, mở `notebooks/01_eda.ipynb` và chọn **Run All**. Notebook tự tìm thư mục gốc, đọc dữ liệu gốc và tạo lại các biểu đồ; không huấn luyện mô hình.
 
-## DL (MLP) & Ensemble đã triển khai
+## DL (MLP / TabResNet) & Ensemble đã triển khai
 
-- **MLP (`dl/`):**
-  - `dl/models/mlp_model.py`: định nghĩa mạng MLP (`64 -> 32 -> 1`, ReLU, Dropout) và bộ tiền xử lý (`baseline` hoặc `v3_linear` dùng spline từ `features/linear_preprocessor.py`).
-  - `dl/trainers/cv_training.py`, `dl/trainers/train_mlp.py`: huấn luyện 5-fold CV theo `validation/folds.csv`, lưu checkpoint vào `models/dl_<variant>/`, CV vào `evaluation/dl_<variant>/` và OOF vào `predictions/oof/dl_<variant>/`.
-  - `dl/scripts/train_mlp.py`, `dl/scripts/predict_mlp.py`: script chạy train và suy luận test.
+- **Feature `Digit-TE` (`features/digit_te.py`):** Tách chữ số (digit decomposition), Frequency Encoding và Inner-fold Smoothed Logit Target Encoding (fit chặt trong fold train, không leakage).
+- **DL (`dl/`):**
+  - `dl/models/mlp_model.py`: định nghĩa mạng `MLP` (`baseline`, `v3_linear`, `realmlp`).
+  - `dl/scripts/train_tabresnet_digit_te.py`: huấn luyện 5-fold **Wide&Deep Periodic TabResNet** (`GaussianNoise`, `Spline + Quantile + Digit-TE`) đạt Mean CV `0.947702`.
+  - `dl/scripts/train_mlp.py`, `dl/scripts/predict_mlp.py`: script train/predict cho các biến thể `MLP`.
+- **ML (`ml/`):**
+  - `ml/scripts/train_glm_digit_te.py`: chạy 5-fold `Logistic GLM` trên `Digit-TE` (Mean CV `0.949918`).
+  - `ml/scripts/train_digit_te_models.py`: chạy 5-fold `LightGBM` (`0.949609`), `XGBoost` (`0.949587`), `CatBoost` (`0.949088`) trên `Digit-TE`.
+  - `ml/model_configs/params_v9.py`: cấu hình cây nông (`depth=2` / `num_leaves=3`, `early_stopping`, không `class_weight`) với `xgboost_v1_p9` đạt `0.947735`.
 - **Ensemble (`ensemble/`):**
-  - `ensemble/ensemble_config.py`, `ensemble/ensemble.py`: đánh giá các phương pháp trộn OOF (`equal_prob_avg`, `equal_rank_avg`, `weighted_prob_avg`, `weighted_rank_avg`) và xuất `submissions/submission_final.csv`.
+  - `ensemble/ensemble_config.py`, `ensemble/ensemble.py`: đánh giá các phương pháp trộn OOF (`prob`, `rank`, `probit`, `stacking_logit_lr`) và xuất `submissions/submission_final.csv` (bản 6 mô hình bằng **`weighted_probit_avg`** đạt Mean CV **`0.950413 ± 0.003537`**, OOF **`0.950382`**, Kaggle Public Score **`0.94988`**).
 - **Nhật ký thí nghiệm:** `evaluation/experiment_log.csv`.
 
-Chạy lại từ thư mục gốc:
+Chạy lại quy trình cuối (5-fold) từ thư mục gốc:
 
 ```powershell
-# 1. Huấn luyện và dự đoán MLP (v3_linear)
-.\.venv\Scripts\python.exe -m dl.scripts.train_mlp --variant v3_linear --epochs 15
-.\.venv\Scripts\python.exe -m dl.scripts.predict_mlp --variant v3_linear
+# 1. Logistic GLM trên Digit-TE
+.\.venv\Scripts\python.exe -m ml.scripts.train_glm_digit_te
 
-# 2. Tạo OOF/Test cho Logistic Regression (v3_linear)
-.\.venv\Scripts\python.exe run_lr_oof.py data/raw/
+# 2. LightGBM, XGBoost, CatBoost trên Digit-TE
+.\.venv\Scripts\python.exe -m ml.scripts.train_digit_te_models
 
-# 3. Chạy Ensemble và xuất submissions/submission_final.csv
+# 3. XGBoost thuần v1 (params_v9)
+.\.venv\Scripts\python.exe -m ml.scripts.train_ml_feature_versions --version v1 --model xgboost --params-version params_v9
+.\.venv\Scripts\python.exe -m ml.scripts.predict_ml_feature_versions --version v1 --model xgboost --params-version params_v9
+
+# 4. Wide&Deep Periodic TabResNet trên Digit-TE
+.\.venv\Scripts\python.exe -m dl.scripts.train_tabresnet_digit_te
+
+# 5. Ensemble (Probit Blend) & xuất submissions/submission_final.csv
 .\.venv\Scripts\python.exe -m ensemble.ensemble
 ```
 

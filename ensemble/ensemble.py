@@ -1,4 +1,4 @@
-"""Evaluate OOF blends (weighted & rank averaging) and build submission_final.csv.
+"""Evaluate OOF blends (prob, rank, probit, logit stacking) and build submission_final.csv.
 
 Run from the project root:
     .\\.venv\\Scripts\\python.exe -m ensemble.ensemble
@@ -13,8 +13,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
-from scipy.stats import rankdata
+from scipy.special import logit
+from scipy.stats import norm, rankdata
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
+from sklearn.model_selection import StratifiedShuffleSplit
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -64,7 +67,7 @@ def _load_oof_matrix(
             if not df["fold"].astype(int).equals(base_folds):
                 raise ValueError(f"Folds in {spec.oof_path} do not match {specs[0].oof_path}")
             if not df["y_true"].astype(int).equals(base_y):
-                raise ValueError(f"y_true in {spec.oof_path} does not match {specs[0].oof_path}")
+                raise ValueError(f"y_true in {spec.oof_path} do not match {specs[0].oof_path}")
 
         oof_cols[spec.name] = preds
 
@@ -98,10 +101,14 @@ def _load_test_matrix(
 
 
 def _to_rank_matrix(df: pd.DataFrame) -> np.ndarray:
-    ranked = np.column_stack(
+    return np.column_stack(
         [rankdata(df[col].to_numpy(), method="average") / len(df) for col in df.columns]
     )
-    return ranked
+
+
+def _to_probit_matrix(df: pd.DataFrame) -> np.ndarray:
+    eps = 1e-6
+    return norm.ppf(np.clip(df.to_numpy(dtype=np.float64), eps, 1.0 - eps))
 
 
 def _fold_cv_stats(y_true: np.ndarray, folds: np.ndarray, preds: np.ndarray) -> tuple[float, float, float]:
@@ -112,18 +119,27 @@ def _fold_cv_stats(y_true: np.ndarray, folds: np.ndarray, preds: np.ndarray) -> 
     return float(np.mean(fold_aucs)), float(np.std(fold_aucs, ddof=1)), float(roc_auc_score(y_true, preds))
 
 
-def _optimize_weights(matrix: np.ndarray, y_true: np.ndarray) -> np.ndarray:
+def _optimize_weights(
+    matrix: np.ndarray,
+    y_true: np.ndarray,
+    *,
+    is_probability: bool = True,
+) -> np.ndarray:
     n_models = matrix.shape[1]
     init_w = np.full(n_models, 1.0 / n_models, dtype=np.float64)
 
-    # Use log-loss on probabilities or rank-transformed scores as a smooth surrogate
-    # first, then refine with Powell directly on ROC AUC.
-    eps = 1e-7
-    clipped = np.clip(matrix, eps, 1.0 - eps)
+    if is_probability:
+        eps = 1e-7
+        clipped = np.clip(matrix, eps, 1.0 - eps)
 
-    def neg_logloss(weights: np.ndarray) -> float:
-        blend = np.clip(clipped @ weights, eps, 1.0 - eps)
-        return float(-np.mean(y_true * np.log(blend) + (1 - y_true) * np.log(1 - blend)))
+        def neg_logloss(weights: np.ndarray) -> float:
+            blend = np.clip(clipped @ weights, eps, 1.0 - eps)
+            return float(-np.mean(y_true * np.log(blend) + (1 - y_true) * np.log(1 - blend)))
+    else:
+        # Probit space -> convert via norm.cdf for smooth log-loss initialization
+        def neg_logloss(weights: np.ndarray) -> float:
+            blend = np.clip(norm.cdf(matrix @ weights), 1e-7, 1.0 - 1e-7)
+            return float(-np.mean(y_true * np.log(blend) + (1 - y_true) * np.log(1 - blend)))
 
     slsqp = minimize(
         neg_logloss,
@@ -136,17 +152,25 @@ def _optimize_weights(matrix: np.ndarray, y_true: np.ndarray) -> np.ndarray:
     start_w = np.maximum(start_w, 0.0)
     start_w /= start_w.sum()
 
-    def neg_auc(raw_w: np.ndarray) -> float:
+    # Fast AUC optimization on a 200k stratified subset, then verify on full OOF
+    if len(y_true) > 200_000:
+        sss = StratifiedShuffleSplit(n_splits=1, train_size=200_000, random_state=42)
+        sub_idx, _ = next(sss.split(matrix, y_true))
+        m_sub, y_sub = matrix[sub_idx], y_true[sub_idx]
+    else:
+        m_sub, y_sub = matrix, y_true
+
+    def neg_auc_sub(raw_w: np.ndarray) -> float:
         w = np.maximum(raw_w, 0.0)
         if w.sum() == 0:
             return 0.0
         w /= w.sum()
-        return float(-roc_auc_score(y_true, matrix @ w))
+        return float(-roc_auc_score(y_sub, m_sub @ w))
 
     best_w = start_w
-    best_auc = -neg_auc(best_w)
+    best_auc = float(roc_auc_score(y_true, matrix @ best_w))
     for seed_w in (start_w, init_w):
-        res = minimize(neg_auc, seed_w, method="Nelder-Mead", options={"maxiter": 400})
+        res = minimize(neg_auc_sub, seed_w, method="Nelder-Mead", options={"maxiter": 250})
         cand = np.maximum(res.x, 0.0)
         if cand.sum() > 0:
             cand /= cand.sum()
@@ -157,6 +181,34 @@ def _optimize_weights(matrix: np.ndarray, y_true: np.ndarray) -> np.ndarray:
     return best_w
 
 
+def _stacking_logit_lr(
+    oof_prob: np.ndarray,
+    test_prob: np.ndarray,
+    y_true: np.ndarray,
+    folds: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    eps = 1e-6
+    x_oof = logit(np.clip(oof_prob, eps, 1.0 - eps))
+    x_test = logit(np.clip(test_prob, eps, 1.0 - eps))
+
+    fold_ids = sorted(np.unique(folds))
+    oof_stack = np.zeros(len(y_true), dtype=np.float64)
+    test_stack = np.zeros(len(test_prob), dtype=np.float64)
+    coefs = np.zeros(oof_prob.shape[1], dtype=np.float64)
+
+    for f in fold_ids:
+        tr, va = folds != f, folds == f
+        meta = LogisticRegression(C=1.0, max_iter=1000)
+        meta.fit(x_oof[tr], y_true[tr])
+        oof_stack[va] = meta.predict_proba(x_oof[va])[:, 1]
+        test_stack += meta.predict_proba(x_test)[:, 1] / len(fold_ids)
+        coefs += meta.coef_[0] / len(fold_ids)
+
+    pos = np.maximum(coefs, 0.0)
+    norm_w = pos / pos.sum() if pos.sum() > 0 else np.full(oof_prob.shape[1], 1.0 / oof_prob.shape[1])
+    return norm_w, oof_stack, test_stack
+
+
 def main() -> None:
     ids, folds_s, y_s, oof_df = _load_oof_matrix(MODEL_SPECS)
     sample, test_df = _load_test_matrix(MODEL_SPECS)
@@ -164,7 +216,7 @@ def main() -> None:
     folds = folds_s.to_numpy()
     model_names = list(oof_df.columns)
 
-    print("=== INDIVIDUAL MODEL PERFORMANCE (5-FOLD) ===")
+    print("=== INDIVIDUAL MODEL PERFORMANCE (5-FOLD) ===", flush=True)
     individual_summary: dict[str, dict[str, float]] = {}
     for name in model_names:
         mean_auc, std_auc, oof_auc = _fold_cv_stats(y_true, folds, oof_df[name].to_numpy())
@@ -173,28 +225,35 @@ def main() -> None:
             "cv_std": round(std_auc, 6),
             "oof_auc": round(oof_auc, 6),
         }
-        print(f"  {name:15s} | CV={mean_auc:.6f} ± {std_auc:.6f} | OOF={oof_auc:.6f}")
+        print(f"  {name:20s} | CV={mean_auc:.6f} ± {std_auc:.6f} | OOF={oof_auc:.6f}", flush=True)
 
-    print("\n=== OOF PREDICTION CORRELATION ===")
-    print(oof_df.corr().round(4).to_string())
+    print("\n=== OOF PREDICTION CORRELATION ===", flush=True)
+    print(oof_df.corr().round(4).to_string(), flush=True)
 
     oof_prob_mat = oof_df.to_numpy()
     test_prob_mat = test_df.to_numpy()
     oof_rank_mat = _to_rank_matrix(oof_df)
     test_rank_mat = _to_rank_matrix(test_df)
+    oof_probit_mat = _to_probit_matrix(oof_df)
+    test_probit_mat = _to_probit_matrix(test_df)
 
     equal_w = np.full(len(model_names), 1.0 / len(model_names))
-    opt_prob_w = _optimize_weights(oof_prob_mat, y_true)
-    opt_rank_w = _optimize_weights(oof_rank_mat, y_true)
+    opt_prob_w = _optimize_weights(oof_prob_mat, y_true, is_probability=True)
+    opt_rank_w = _optimize_weights(oof_rank_mat, y_true, is_probability=True)
+    opt_probit_w = _optimize_weights(oof_probit_mat, y_true, is_probability=False)
+    stack_w, stack_oof, stack_test = _stacking_logit_lr(oof_prob_mat, test_prob_mat, y_true, folds)
 
     candidates = [
         ("equal_prob_avg", equal_w, oof_prob_mat @ equal_w, test_prob_mat @ equal_w),
         ("equal_rank_avg", equal_w, oof_rank_mat @ equal_w, test_rank_mat @ equal_w),
+        ("equal_probit_avg", equal_w, norm.cdf(oof_probit_mat @ equal_w), norm.cdf(test_probit_mat @ equal_w)),
         ("weighted_prob_avg", opt_prob_w, oof_prob_mat @ opt_prob_w, test_prob_mat @ opt_prob_w),
         ("weighted_rank_avg", opt_rank_w, oof_rank_mat @ opt_rank_w, test_rank_mat @ opt_rank_w),
+        ("weighted_probit_avg", opt_probit_w, norm.cdf(oof_probit_mat @ opt_probit_w), norm.cdf(test_probit_mat @ opt_probit_w)),
+        ("stacking_logit_lr", stack_w, stack_oof, stack_test),
     ]
 
-    print("\n=== ENSEMBLE CANDIDATES (OOF CV) ===")
+    print("\n=== ENSEMBLE CANDIDATES (OOF CV) ===", flush=True)
     best_name = ""
     best_score = -1.0
     best_weights = equal_w
@@ -211,7 +270,7 @@ def main() -> None:
             "oof_auc": round(oof_auc, 6),
             "weights": weight_map,
         }
-        print(f"  {method_name:18s} | CV={mean_auc:.6f} ± {std_auc:.6f} | OOF={oof_auc:.6f} | w={weight_map}")
+        print(f"  {method_name:20s} | CV={mean_auc:.6f} ± {std_auc:.6f} | OOF={oof_auc:.6f} | w={weight_map}", flush=True)
         if oof_auc > best_score:
             best_score = oof_auc
             best_name = method_name
@@ -253,10 +312,10 @@ def main() -> None:
     with open(ENSEMBLE_RESULTS_PATH, "w", encoding="utf-8") as f:
         json.dump(results_payload, f, ensure_ascii=False, indent=2)
 
-    print(f"\nSelected: {best_name} | OOF AUC={best_score:.6f}")
-    print(f"Saved OOF       : {ENSEMBLE_OOF_PATH}")
-    print(f"Saved Test      : {ENSEMBLE_TEST_PATH}")
-    print(f"Saved Submission: {FINAL_SUBMISSION_PATH} ({len(submission):,} rows)")
+    print(f"\nSelected: {best_name} | OOF AUC={best_score:.6f}", flush=True)
+    print(f"Saved OOF       : {ENSEMBLE_OOF_PATH}", flush=True)
+    print(f"Saved Test      : {ENSEMBLE_TEST_PATH}", flush=True)
+    print(f"Saved Submission: {FINAL_SUBMISSION_PATH} ({len(submission):,} rows)", flush=True)
 
 
 if __name__ == "__main__":

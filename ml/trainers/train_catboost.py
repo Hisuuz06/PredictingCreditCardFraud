@@ -22,10 +22,21 @@ def _fit_predict(
     y_train: pd.Series,
     X_validation: pd.DataFrame,
     categorical_columns: list[str],
+    y_validation: pd.Series | None = None,
 ) -> np.ndarray:
     if X_train[categorical_columns].isna().any().any():
         raise ValueError("CatBoost categorical features must not contain missing values.")
-    model.fit(X_train, y_train, cat_features=categorical_columns)
+    if y_validation is not None and (model.get_params().get("iterations") or 0) >= 1500:
+        model.fit(
+            X_train,
+            y_train,
+            cat_features=categorical_columns,
+            eval_set=(X_validation, y_validation),
+            early_stopping_rounds=100,
+            verbose=False,
+        )
+    else:
+        model.fit(X_train, y_train, cat_features=categorical_columns)
     return model.predict_proba(X_validation)[:, 1]
 
 
