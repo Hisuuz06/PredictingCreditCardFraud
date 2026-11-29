@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
 from features.feature_pipeline import FeaturePipeline
-from ml.model_configs import DEFAULT_PARAMS_VERSION, experiment_name
+from ml.model_configs import DEFAULT_PARAMS_VERSION, EARLY_STOPPING_MODELS, experiment_name
 
 ROOT = Path(__file__).resolve().parents[2]
 TRAIN_PATH = ROOT / "data" / "raw" / "train.csv"
@@ -18,7 +18,7 @@ N_FOLDS = 5
 
 ModelFactory = Callable[[pd.DataFrame, pd.Series, list[str]], Any]
 FitPredict = Callable[
-    [Any, pd.DataFrame, pd.Series, pd.DataFrame, list[str]],
+    [Any, pd.DataFrame, pd.Series, pd.DataFrame, pd.Series, list[str]],
     np.ndarray,
 ]
 SaveModel = Callable[[Any, Path], None]
@@ -34,7 +34,11 @@ def train_cross_validation(
     feature_version: str | None = None,
     params_version: str = DEFAULT_PARAMS_VERSION,
     model_params: dict | None = None,
+    early_stopping_rounds: int = 0,
 ) -> None:
+    run_name = experiment_name(feature_version, params_version, early_stopping_rounds)
+    if early_stopping_rounds and model_name not in EARLY_STOPPING_MODELS:
+        raise ValueError(f"Early stopping is not supported for {model_name}.")
     if not FOLDS_PATH.is_file():
         raise FileNotFoundError(
             "Missing validation/folds.csv. Run "
@@ -75,7 +79,6 @@ def train_cross_validation(
         )
     labels = data["is_fraud"].astype(int)
 
-    run_name = experiment_name(feature_version, params_version)
     fold_scale_pos_weights = []
     fold_results: list[dict[str, float | int]] = []
     oof_parts: list[pd.DataFrame] = []
@@ -98,6 +101,7 @@ def train_cross_validation(
             include=["object", "category", "string"]
         ).columns.tolist()
         y_train = labels.loc[training_mask]
+        y_validation = labels.loc[validation_mask]
         model = model_factory(
             X_train,
             y_train,
@@ -105,27 +109,17 @@ def train_cross_validation(
         )
         if model_name == "xgboost" and model_params is not None:
             fold_scale_pos_weights.append(model.get_params()["scale_pos_weight"])
-        y_validation = labels.loc[validation_mask]
-        import inspect
-
-        if len(inspect.signature(fit_predict).parameters) >= 6:
-            raw_preds = fit_predict(
+        predictions = np.asarray(
+            fit_predict(
                 model,
                 X_train,
                 y_train,
                 X_validation,
-                categorical_columns,
                 y_validation,
-            )
-        else:
-            raw_preds = fit_predict(
-                model,
-                X_train,
-                y_train,
-                X_validation,
                 categorical_columns,
-            )
-        predictions = np.asarray(raw_preds, dtype=np.float64).reshape(-1)
+            ),
+            dtype=np.float64,
+        ).reshape(-1)
         if len(predictions) != len(y_validation):
             raise RuntimeError(f"Fold {fold} returned the wrong number of predictions.")
         if not np.isfinite(predictions).all() or (
@@ -134,7 +128,16 @@ def train_cross_validation(
             raise RuntimeError(f"Fold {fold} predictions must be finite probabilities.")
 
         fold_auc = float(roc_auc_score(y_validation, predictions))
-        fold_results.append({"fold": fold, "roc_auc": fold_auc})
+        fold_result = {"fold": fold, "roc_auc": fold_auc}
+        if early_stopping_rounds:
+            if model_name == "catboost":
+                best_round = model.tree_count_
+            elif model_name == "lightgbm":
+                best_round = model.best_iteration_
+            else:
+                best_round = model.best_iteration + 1
+            fold_result["best_round"] = best_round
+        fold_results.append(fold_result)
         oof_parts.append(
             pd.DataFrame(
                 {
@@ -154,7 +157,8 @@ def train_cross_validation(
             import joblib
 
             joblib.dump(feature_pipeline, model_dir / f"{model_name}_features_fold_{fold}.joblib")
-        print(f"Fold {fold}: ROC AUC={fold_auc:.6f}")
+        best_round_note = f" | best_round={best_round}" if early_stopping_rounds else ""
+        print(f"Fold {fold}: ROC AUC={fold_auc:.6f}{best_round_note}")
 
     results = pd.DataFrame(fold_results)
     oof = pd.concat(oof_parts, ignore_index=True)
@@ -181,6 +185,9 @@ def train_cross_validation(
             "cv_auc_std": float(results["roc_auc"].std(ddof=1)),
             "oof_auc": float(oof_auc),
         }
+        if early_stopping_rounds:
+            metadata["early_stopping_rounds"] = early_stopping_rounds
+            metadata["best_round_by_fold"] = results["best_round"].tolist()
         if fold_scale_pos_weights:
             metadata["scale_pos_weight_by_fold"] = fold_scale_pos_weights
         (evaluation_dir / f"{model_name}_meta.json").write_text(

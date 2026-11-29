@@ -1,0 +1,23 @@
+{
+  "model": "catboost",
+  "feature_version": "v1",
+  "params_version": "params_v7",
+  "params": {
+    "iterations": 750,
+    "depth": 4,
+    "learning_rate": 0.05,
+    "auto_class_weights": "Balanced",
+    "random_seed": 42
+  },
+  "cv_auc_mean": 0.9459235836265361,
+  "cv_auc_std": 0.0036913533297475124,
+  "oof_auc": 0.9458637405891355,
+  "early_stopping_rounds": 50,
+  "best_round_by_fold": [
+    705,
+    682,
+    627,
+    437,
+    630
+  ]
+}

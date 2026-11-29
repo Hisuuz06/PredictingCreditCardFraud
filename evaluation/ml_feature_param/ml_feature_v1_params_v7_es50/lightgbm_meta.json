@@ -1,0 +1,23 @@
+{
+  "model": "lightgbm",
+  "feature_version": "v1",
+  "params_version": "params_v7",
+  "params": {
+    "n_estimators": 750,
+    "num_leaves": 7,
+    "learning_rate": 0.05,
+    "class_weight": "balanced",
+    "random_state": 42
+  },
+  "cv_auc_mean": 0.9460537280653145,
+  "cv_auc_std": 0.003748561252820245,
+  "oof_auc": 0.9459447747489786,
+  "early_stopping_rounds": 50,
+  "best_round_by_fold": [
+    749,
+    746,
+    499,
+    479,
+    736
+  ]
+}

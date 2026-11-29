@@ -48,6 +48,7 @@ def _fit_predict(
     X_train: pd.DataFrame,
     y_train: pd.Series,
     X_validation: pd.DataFrame,
+    _y_validation: pd.Series,
     _categorical_columns: list[str],
 ) -> np.ndarray:
     # SimpleImputer in current scikit-learn versions does not accept bool dtype.
