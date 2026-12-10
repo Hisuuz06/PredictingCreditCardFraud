@@ -163,14 +163,3 @@ Giữ `params_v4` cho cả bốn mô hình với các bộ feature đã chốt.
 | XGBoost | `v2` | `max_depth=3` |
 
 Cả ba mô hình cây đạt OOF AUC cao hơn với `params_v4` so với `params_v5` trên cùng 5 fold. Logistic Regression giữ `C=1.0` vì OOF AUC gần như không đổi ở các mức đã thử. [Đối chiếu chi tiết](pr_for_4_old_model/param_report_v5.md)
-
-## 6. Kết quả EBM
-
-Hai cấu hình EBM dùng feature `v1` và cùng 5 fold trong `validation/folds.csv`.
-
-| Cấu hình EBM | Mean CV AUC | Std CV AUC | OOF AUC | Kaggle Public |
-|---|---:|---:|---:|---:|
-| Chỉ học hiệu ứng riêng | 0.947797 | 0.003293 | 0.947770 | — |
-| 5 tương tác cặp | 0.948228 | 0.003291 | **0.948197** | **0.94850** |
-
-EBM với 5 tương tác cặp dẫn đầu theo cả OOF AUC và Kaggle Public trong các kết quả đã ghi nhận. Điểm Kaggle tăng **0.00177** so với blend XGBoost + CatBoost v7 (**0.94673**). [Kết quả blend v7](pr_for_4_old_model/param_report_v7.md) · [Trang submission Kaggle](https://www.kaggle.com/competitions/playground-series-s6e11/submissions#)

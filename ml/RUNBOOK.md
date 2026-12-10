@@ -17,10 +17,10 @@ python -m ml.scripts.predict_ml_feature_versions --version v1 --model lightgbm -
 ```
 
 - `--version` nhận `v1`, `v2` hoặc `all`.
-- `--model` nhận `logistic_regression`, `catboost`, `lightgbm`, `xgboost`, `ebm` hoặc `all`.
-- `--params-version` nhận các phiên bản từ `params_v1` đến `params_v8`, `params_final`, `ebm_interactions_0` và `ebm_interactions_5`. Xem [model_configs/](model_configs/).
+- `--model` nhận `logistic_regression`, `catboost`, `lightgbm`, `xgboost` hoặc `all`.
+- `--params-version` nhận các phiên bản từ `params_v1` đến `params_v9` và `params_final`. Xem [model_configs/](model_configs/).
 
-Để chạy cả năm mô hình trong `params_v1` với cả hai bộ feature:
+Để chạy cả bốn mô hình trong `params_v1` với cả hai bộ feature:
 
 ```bash
 python -m ml.scripts.train_ml_feature_versions --version all --model all --params-version params_v1
@@ -113,19 +113,48 @@ python -m ml.scripts.train_ml_feature_versions --version v1 --model lightgbm --p
 python -m ml.scripts.predict_ml_feature_versions --version v1 --model lightgbm --params-version params_v8
 ```
 
-## Chạy EBM
+## `params_v9`
 
-EBM trong `params_final` dùng tối đa 5 tương tác cặp. EBM trong `params_v1` học hiệu ứng riêng của mỗi feature (`interactions=0`). Khi dùng các bộ chung, `--model ebm` chọn riêng EBM và `--model all` chạy mọi mô hình có trong bộ đã chọn.
+Bộ tham số cho CatBoost, LightGBM và XGBoost dùng cây nông với độ sâu tối đa 2. XGBoost có sẵn early stopping sau 100 vòng trong cấu hình. Ví dụ với XGBoost trên feature `v2`:
 
 ```bash
-python -m ml.scripts.train_ml_feature_versions --version v1 --model ebm --params-version params_final
-python -m ml.scripts.predict_ml_feature_versions --version v1 --model ebm --params-version params_final
+python -m ml.scripts.train_ml_feature_versions --version v2 --model xgboost --params-version params_v9
+python -m ml.scripts.predict_ml_feature_versions --version v2 --model xgboost --params-version params_v9
 ```
 
-Các mô hình đã lưu từ hai lượt thử trước nằm trong các thư mục `ebm_interactions_0` và `ebm_interactions_5`. Dùng tên phiên bản tương ứng để đọc chúng. Ví dụ với bản 5 tương tác:
+Chạy cả ba mô hình trên feature `v1` và `v2`:
 
 ```bash
-python -m ml.scripts.predict_ml_feature_versions --version v1 --model ebm --params-version ebm_interactions_5
+python -m ml.scripts.train_ml_feature_versions --version all --model all --params-version params_v9
+python -m ml.scripts.predict_ml_feature_versions --version all --model all --params-version params_v9
+```
+
+## `params_final`
+
+Dùng mốc 750 vòng boosting với feature `v1` cho CatBoost và LightGBM, feature `v2` cho XGBoost.
+
+```bash
+python -m ml.scripts.train_ml_feature_versions --version v1 --model catboost --params-version params_final
+python -m ml.scripts.train_ml_feature_versions --version v1 --model lightgbm --params-version params_final
+python -m ml.scripts.train_ml_feature_versions --version v2 --model xgboost --params-version params_final
+
+python -m ml.scripts.predict_ml_feature_versions --version v1 --model catboost --params-version params_final
+python -m ml.scripts.predict_ml_feature_versions --version v1 --model lightgbm --params-version params_final
+python -m ml.scripts.predict_ml_feature_versions --version v2 --model xgboost --params-version params_final
+```
+
+### Early stopping với 50 vòng chờ
+
+Mỗi fold chạy tối đa 750 vòng và dừng sớm nếu ROC AUC trên tập validation không cải thiện trong 50 vòng liên tiếp. Khi dự đoán, truyền cùng giá trị cho `--early-stopping-rounds` để đọc model trong thư mục có hậu tố `_es50`.
+
+```bash
+python -m ml.scripts.train_ml_feature_versions --version v1 --model catboost --params-version params_final --early-stopping-rounds 50
+python -m ml.scripts.train_ml_feature_versions --version v1 --model lightgbm --params-version params_final --early-stopping-rounds 50
+python -m ml.scripts.train_ml_feature_versions --version v2 --model xgboost --params-version params_final --early-stopping-rounds 50
+
+python -m ml.scripts.predict_ml_feature_versions --version v1 --model catboost --params-version params_final --early-stopping-rounds 50
+python -m ml.scripts.predict_ml_feature_versions --version v1 --model lightgbm --params-version params_final --early-stopping-rounds 50
+python -m ml.scripts.predict_ml_feature_versions --version v2 --model xgboost --params-version params_final --early-stopping-rounds 50
 ```
 
 ## Chạy baseline trên bộ cột gốc

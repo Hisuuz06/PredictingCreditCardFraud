@@ -14,8 +14,6 @@ PARAMS_VERSIONS = {
     "params_v8": params_v8.MODEL_PARAMS,
     "params_v9": params_v9.MODEL_PARAMS,
     "params_final": params_final.MODEL_PARAMS,
-    "ebm_interactions_0": {"ebm": params_v1.MODEL_PARAMS["ebm"].copy()},
-    "ebm_interactions_5": {"ebm": {**params_v1.MODEL_PARAMS["ebm"], "interactions": 5}},
 }
 MODEL_NAMES = tuple(params_v1.MODEL_PARAMS)
 EARLY_STOPPING_MODELS = ("catboost", "lightgbm", "xgboost")
