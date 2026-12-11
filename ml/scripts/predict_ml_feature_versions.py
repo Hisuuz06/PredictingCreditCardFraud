@@ -41,7 +41,6 @@ MODEL_EXTENSIONS = {
     "catboost": "cbm",
     "lightgbm": "txt",
     "xgboost": "json",
-    "ebm": "joblib",
 }
 
 
@@ -82,10 +81,6 @@ def _predict_fold(
         raise FileNotFoundError(f"Missing fitted feature pipeline: {pipeline_path}")
     feature_pipeline = joblib.load(pipeline_path)
     X_test = feature_pipeline.transform(test)
-
-    if model_name == "ebm":
-        model = joblib.load(model_dir / f"ebm_fold_{fold}.joblib")
-        return model.predict_proba(X_test)[:, 1]
 
     if model_name == "logistic_regression":
         model_path = model_dir / f"{model_name}_fold_{fold}.joblib"

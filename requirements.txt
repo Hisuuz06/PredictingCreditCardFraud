@@ -9,4 +9,3 @@ joblib
 catboost
 lightgbm
 xgboost
-interpret-core==0.7.8
