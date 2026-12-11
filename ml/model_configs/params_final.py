@@ -27,14 +27,6 @@ MODEL_PARAMS = {
         "colsample_bytree": 0.8,
         "random_state": 42,
     },
-    "ebm": {
-        "interactions": 5,  # Mốc EBM trên feature v1, Kaggle Public 0.94850.
-        "max_interaction_bins": 64,  # Baseline for interaction resolution.
-        "random_state": 42,
-        "outer_bags": 4,
-        "max_rounds": 3000,
-        "n_jobs": 4,
-    },
     "logistic_regression": {
         "C": 1.0,  # Đã chốt với feature v2.
         "class_weight": "balanced",

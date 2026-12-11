@@ -17,10 +17,10 @@ python -m ml.scripts.predict_ml_feature_versions --version v1 --model lightgbm -
 ```
 
 - `--version` nhận `v1`, `v2` hoặc `all`.
-- `--model` nhận `logistic_regression`, `catboost`, `lightgbm`, `xgboost`, `ebm` hoặc `all`.
-- `--params-version` nhận các phiên bản từ `params_v1` đến `params_v8`, `params_final`, `ebm_interactions_0` và `ebm_interactions_5`. Xem [model_configs/](model_configs/).
+- `--model` nhận `logistic_regression`, `catboost`, `lightgbm`, `xgboost` hoặc `all`.
+- `--params-version` nhận các phiên bản từ `params_v1` đến `params_v9` và `params_final`. Xem [model_configs/](model_configs/).
 
-Để chạy cả năm mô hình trong `params_v1` với cả hai bộ feature:
+Để chạy cả bốn mô hình trong `params_v1` với cả hai bộ feature:
 
 ```bash
 python -m ml.scripts.train_ml_feature_versions --version all --model all --params-version params_v1
@@ -111,21 +111,6 @@ python -m ml.scripts.predict_ml_feature_versions --version v1 --model catboost -
 
 python -m ml.scripts.train_ml_feature_versions --version v1 --model lightgbm --params-version params_v8
 python -m ml.scripts.predict_ml_feature_versions --version v1 --model lightgbm --params-version params_v8
-```
-
-## Chạy EBM
-
-EBM trong `params_final` dùng tối đa 5 tương tác cặp. EBM trong `params_v1` học hiệu ứng riêng của mỗi feature (`interactions=0`). Khi dùng các bộ chung, `--model ebm` chọn riêng EBM và `--model all` chạy mọi mô hình có trong bộ đã chọn.
-
-```bash
-python -m ml.scripts.train_ml_feature_versions --version v1 --model ebm --params-version params_final
-python -m ml.scripts.predict_ml_feature_versions --version v1 --model ebm --params-version params_final
-```
-
-Các mô hình đã lưu từ hai lượt thử trước nằm trong các thư mục `ebm_interactions_0` và `ebm_interactions_5`. Dùng tên phiên bản tương ứng để đọc chúng. Ví dụ với bản 5 tương tác:
-
-```bash
-python -m ml.scripts.predict_ml_feature_versions --version v1 --model ebm --params-version ebm_interactions_5
 ```
 
 ## Chạy baseline trên bộ cột gốc

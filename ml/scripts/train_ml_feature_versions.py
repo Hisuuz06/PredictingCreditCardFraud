@@ -26,7 +26,6 @@ from ml.model_configs import (
     DEFAULT_PARAMS_VERSION, EARLY_STOPPING_MODELS, PARAMS_VERSIONS, get_model_params,
 )
 from ml.trainers.train_catboost import train_catboost
-from ml.trainers.train_ebm import train_ebm
 from ml.trainers.train_lightgbm import train_lightgbm
 from ml.trainers.train_logistic_regression import train_logistic_regression
 from ml.trainers.train_xgboost import train_xgboost
@@ -37,7 +36,6 @@ TRAINERS = {
     "catboost": train_catboost,
     "lightgbm": train_lightgbm,
     "xgboost": train_xgboost,
-    "ebm": train_ebm,
 }
 
 
