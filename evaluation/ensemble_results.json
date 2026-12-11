@@ -32,71 +32,6 @@
     }
   },
   "ensemble_candidates": {
-    "equal_prob_avg": {
-      "cv_mean": 0.950241,
-      "cv_std": 0.003511,
-      "oof_auc": 0.950214,
-      "weights": {
-        "glm_digit_te": 0.1667,
-        "xgboost_digit_te": 0.1667,
-        "catboost_digit_te": 0.1667,
-        "lightgbm_digit_te": 0.1667,
-        "tabresnet_digit_te": 0.1667,
-        "xgboost_v1_p9": 0.1667
-      }
-    },
-    "equal_rank_avg": {
-      "cv_mean": 0.950326,
-      "cv_std": 0.003512,
-      "oof_auc": 0.950298,
-      "weights": {
-        "glm_digit_te": 0.1667,
-        "xgboost_digit_te": 0.1667,
-        "catboost_digit_te": 0.1667,
-        "lightgbm_digit_te": 0.1667,
-        "tabresnet_digit_te": 0.1667,
-        "xgboost_v1_p9": 0.1667
-      }
-    },
-    "equal_probit_avg": {
-      "cv_mean": 0.950327,
-      "cv_std": 0.003508,
-      "oof_auc": 0.9503,
-      "weights": {
-        "glm_digit_te": 0.1667,
-        "xgboost_digit_te": 0.1667,
-        "catboost_digit_te": 0.1667,
-        "lightgbm_digit_te": 0.1667,
-        "tabresnet_digit_te": 0.1667,
-        "xgboost_v1_p9": 0.1667
-      }
-    },
-    "weighted_prob_avg": {
-      "cv_mean": 0.950348,
-      "cv_std": 0.003555,
-      "oof_auc": 0.950318,
-      "weights": {
-        "glm_digit_te": 0.4646,
-        "xgboost_digit_te": 0.2325,
-        "catboost_digit_te": 0.1407,
-        "lightgbm_digit_te": 0.0176,
-        "tabresnet_digit_te": 0.0677,
-        "xgboost_v1_p9": 0.0769
-      }
-    },
-    "weighted_rank_avg": {
-      "cv_mean": 0.950398,
-      "cv_std": 0.003538,
-      "oof_auc": 0.950366,
-      "weights": {
-        "glm_digit_te": 0.4244,
-        "xgboost_digit_te": 0.2171,
-        "catboost_digit_te": 0.1187,
-        "lightgbm_digit_te": 0.0213,
-        "tabresnet_digit_te": 0.0865,
-        "xgboost_v1_p9": 0.132
-      }
-    },
     "weighted_probit_avg": {
       "cv_mean": 0.950413,
       "cv_std": 0.003537,
@@ -108,19 +43,6 @@
         "lightgbm_digit_te": 0.0738,
         "tabresnet_digit_te": 0.0727,
         "xgboost_v1_p9": 0.1132
-      }
-    },
-    "stacking_logit_lr": {
-      "cv_mean": 0.950375,
-      "cv_std": 0.003527,
-      "oof_auc": 0.950302,
-      "weights": {
-        "glm_digit_te": 0.4113,
-        "xgboost_digit_te": 0.1445,
-        "catboost_digit_te": 0.171,
-        "lightgbm_digit_te": 0.0724,
-        "tabresnet_digit_te": 0.0773,
-        "xgboost_v1_p9": 0.1234
       }
     }
   },

@@ -230,33 +230,18 @@ def main() -> None:
     print("\n=== OOF PREDICTION CORRELATION ===", flush=True)
     print(oof_df.corr().round(4).to_string(), flush=True)
 
-    oof_prob_mat = oof_df.to_numpy()
-    test_prob_mat = test_df.to_numpy()
-    oof_rank_mat = _to_rank_matrix(oof_df)
-    test_rank_mat = _to_rank_matrix(test_df)
     oof_probit_mat = _to_probit_matrix(oof_df)
     test_probit_mat = _to_probit_matrix(test_df)
-
-    equal_w = np.full(len(model_names), 1.0 / len(model_names))
-    opt_prob_w = _optimize_weights(oof_prob_mat, y_true, is_probability=True)
-    opt_rank_w = _optimize_weights(oof_rank_mat, y_true, is_probability=True)
     opt_probit_w = _optimize_weights(oof_probit_mat, y_true, is_probability=False)
-    stack_w, stack_oof, stack_test = _stacking_logit_lr(oof_prob_mat, test_prob_mat, y_true, folds)
 
     candidates = [
-        ("equal_prob_avg", equal_w, oof_prob_mat @ equal_w, test_prob_mat @ equal_w),
-        ("equal_rank_avg", equal_w, oof_rank_mat @ equal_w, test_rank_mat @ equal_w),
-        ("equal_probit_avg", equal_w, norm.cdf(oof_probit_mat @ equal_w), norm.cdf(test_probit_mat @ equal_w)),
-        ("weighted_prob_avg", opt_prob_w, oof_prob_mat @ opt_prob_w, test_prob_mat @ opt_prob_w),
-        ("weighted_rank_avg", opt_rank_w, oof_rank_mat @ opt_rank_w, test_rank_mat @ opt_rank_w),
         ("weighted_probit_avg", opt_probit_w, norm.cdf(oof_probit_mat @ opt_probit_w), norm.cdf(test_probit_mat @ opt_probit_w)),
-        ("stacking_logit_lr", stack_w, stack_oof, stack_test),
     ]
 
-    print("\n=== ENSEMBLE CANDIDATES (OOF CV) ===", flush=True)
+    print("\n=== ENSEMBLE (OOF CV) ===", flush=True)
     best_name = ""
     best_score = -1.0
-    best_weights = equal_w
+    best_weights = opt_probit_w
     best_oof = np.zeros_like(y_true, dtype=np.float64)
     best_test = np.zeros(len(sample), dtype=np.float64)
     candidate_summary: dict[str, dict[str, object]] = {}
